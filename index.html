@@ -117,6 +117,7 @@ footer{color:var(--mut);font-size:13px;padding-block:28px;border-top:1px solid v
 
  <section class="sec">
   <h2 id="lpTitle">Proyeksi jangka panjang: sampai 1 tahun ke depan</h2>
+  <p class="disc" style="margin:0 0 12px;background:var(--panel);color:var(--ink)"><b>Cara membaca:</b> hanya <b style="color:var(--blue)">garis biru tebal</b> yang merupakan prediksi. Garis putus-putus berwarna (jejak 2012, 2016, 2020) <b>bukan prediksi</b>: itu jalur harga yang benar-benar terjadi di siklus halving sebelumnya, digeser ke harga hari ini, sebagai pembanding "kalau sejarah terulang". Wajar jika arahnya berbeda-beda; median ketiganya dipakai sebagai salah satu masukan prediksi biru.</p>
   <p class="sub" id="lpSub">Tiga pendekatan digabung: Ridge dengan target langsung 30–365 hari, analog siklus halving (jalur harga siklus sebelumnya pada fase yang sama), dan laju tren power-law jangka panjang (khusus BTC; memakai kemiringan tren, bukan asumsi harga kembali ke garis tren). Pita kipas berasal dari error backtest, jadi melebar seiring jarak waktu.</p>
   <div class="fig" style="min-height:400px"><svg id="lp" role="img" aria-label="Proyeksi harga 1 tahun"></svg><div class="tip" id="lptip"></div></div>
   <div class="legend" id="lpLeg"></div>
@@ -471,7 +472,7 @@ function renderLong(){
   return `<tr><td>${h} hari</td><td>${dStr(last[0]+h,true)}</td>${meth.map(k=>c(H.m[k])).join('')}<td class="n"><b>${px(P*Math.exp(e))}</b></td><td class="n">${isNaN(H.q80)?'–':px(P*Math.exp(e-H.q80))+' – '+px(P*Math.exp(e+H.q80))}</td><td class="n">${isNaN(H.q95)?'–':px(P*Math.exp(e-H.q95))+' – '+px(P*Math.exp(e+H.q95))}</td><td class="n">${M?pct(M.mape,false)+(N0?` <span class="status">(naive ${pct(N0.mape,false)})</span>`:''):'–'}</td><td class="n">${M&&M.dir!==null?pct(M.dir,false):'–'}</td></tr>`}).join('')+
  `</tbody>`;
  const bt=LP.hz[365];
- $('lpLeg').innerHTML=`<span><i style="background:${esc(col(a))}"></i>Aktual</span><span><i style="background:var(--blue)"></i>Proyeksi gabungan</span><span><i style="background:var(--blue);opacity:.35;height:10px"></i>Rentang 80% / 95%</span>${LP.analog.map(p=>`<span><i style="background:${CYC_COL[HALVINGS.findIndex(h=>new Date(h*DAY).getUTCFullYear()===p.year)]}"></i>Analog siklus ${p.year}</span>`).join('')}${LP.pow?'<span><i style="background:var(--mut)"></i>Tren power-law</span>':''}<span class="status">Backtest 365 hari: ${bt.nbt} titik mingguan${bt.from?`, origin ${dStr(bt.from,true)} – ${dStr(bt.to,true)}`:''}</span>`;
+ $('lpLeg').innerHTML=`<span><i style="background:${esc(col(a))}"></i>Aktual</span><span><b><i style="background:var(--blue);height:4px"></i>Prediksi (gabungan)</b></span><span><i style="background:var(--blue);opacity:.35;height:10px"></i>Rentang 80% / 95%</span>${LP.analog.map(p=>`<span><i style="background:${CYC_COL[HALVINGS.findIndex(h=>new Date(h*DAY).getUTCFullYear()===p.year)]}"></i>Jejak siklus ${p.year} (sejarah, bukan prediksi)</span>`).join('')}${LP.pow?'<span><i style="background:var(--mut)"></i>Tren power-law</span>':''}<span class="status">Backtest 365 hari: ${bt.nbt} titik mingguan${bt.from?`, origin ${dStr(bt.from,true)} – ${dStr(bt.to,true)}`:''}</span>`;
  drawLong();
 }
 function drawLong(){
@@ -490,7 +491,9 @@ function drawLong(){
  const ok=fan.filter(f=>isFinite(f.l9));
  if(ok.length>1){const band=(l,h)=>pth(ok,p=>p[h])+[...ok].reverse().map(p=>'L'+X(p.day).toFixed(1)+','+Y(p[l]).toFixed(1)).join('')+'Z';g+=`<path d="${band('l9','h9')}" fill="var(--blue)" opacity=".08"/><path d="${band('l8','h8')}" fill="var(--blue)" opacity=".15"/>`}
  if(LP.pow){const pp=[];for(let d=x0;d<=x1;d+=7)pp.push({day:d,v:LP.pow(d)});g+=`<path d="${pth(pp,p=>p.v)}" fill="none" stroke="var(--mut)" stroke-width="1.4" stroke-dasharray="6 4"/>`}
- an.forEach(p=>{const ci=HALVINGS.findIndex(h=>new Date(h*DAY).getUTCFullYear()===p.year);g+=`<path d="${pth(p.pts,q=>q.v)}" fill="none" stroke="${CYC_COL[ci]}" stroke-width="1.3" opacity=".9"/>`});
+ const labs=an.map(p=>{const ci=HALVINGS.findIndex(h=>new Date(h*DAY).getUTCFullYear()===p.year),e=p.pts[p.pts.length-1];g+=`<path d="${pth(p.pts,q=>q.v)}" fill="none" stroke="${CYC_COL[ci]}" stroke-width="1.2" stroke-dasharray="3 2" opacity=".75"/>`;return {ci,year:p.year,x:X(e.day),y:Y(e.v)}}).sort((a,b)=>a.y-b.y);
+ labs.forEach((l,i)=>{if(i&&l.y-labs[i-1].y<15)l.y=labs[i-1].y+15});
+ labs.forEach(l=>{g+=`<text x="${Math.min(l.x+4,W-mr-2)}" y="${l.y+4}" text-anchor="${l.x>W-90?'end':'start'}" font-size="11" font-weight="600" fill="${CYC_COL[l.ci]}" stroke="var(--bg)" stroke-width="3" paint-order="stroke">jejak ${l.year}</text>`});
  g+=`<path d="${pth(rows.map(r=>({day:r[0],v:Math.log(r[4])})),p=>p.v)}" fill="none" stroke="${esc(col(a))}" stroke-width="2"/>`;
  g+=`<path d="${pth(fan,p=>p.m)}" fill="none" stroke="var(--blue)" stroke-width="2.4"/>`;
  LH.forEach((h,i)=>{const v=Math.log(P)+LP.hz[h].m.ens,cx=X(last[0]+h),cy=Y(v),up=i%2===0;g+=`<circle cx="${cx}" cy="${cy}" r="4.5" fill="var(--blue)" stroke="var(--bg)" stroke-width="1.5"/><text x="${Math.min(cx,W-mr-2)}" y="${cy+(up?-12:20)}" text-anchor="${h===365?'end':'middle'}" font-size="12" font-weight="600" fill="var(--ink)" stroke="var(--bg)" stroke-width="4" paint-order="stroke" font-family="JetBrains Mono">${px(P*Math.exp(LP.hz[h].m.ens))}</text><text x="${Math.min(cx,W-mr-2)}" y="${cy+(up?-26:34)}" text-anchor="${h===365?'end':'middle'}" font-size="11" fill="var(--mut)" stroke="var(--bg)" stroke-width="4" paint-order="stroke">${dStr(last[0]+h,true)}</text>`});
@@ -504,7 +507,7 @@ function drawLong(){
   if(k<=0){const v=act.get(d);if(v)h+=`<div>Aktual <span class="num" style="float:right">${px(v)}</span></div>`}
   else{const m=lpMid(LP,k),[q8,q9]=lpBand(LP,k),pv=P*Math.exp(m);h+=`<div class="status">+${k} hari dari ${dStr(last[0])}</div><div>Proyeksi gabungan <span class="num" style="float:right">${px(pv)}</span></div>`;
    if(isFinite(q8))h+=`<div class="status">80%: ${px(pv*Math.exp(-q8))} – ${px(pv*Math.exp(q8))}<br>95%: ${px(pv*Math.exp(-q9))} – ${px(pv*Math.exp(q9))}</div>`;
-   LP.analog.forEach(p=>{if(p.path[k]!==undefined)h+=`<div>Analog ${p.year} <span class="num" style="float:right">${px(P*Math.exp(p.path[k]))}</span></div>`});
+   LP.analog.forEach(p=>{if(p.path[k]!==undefined)h+=`<div class="status">Jejak ${p.year} <span class="num" style="float:right">${px(P*Math.exp(p.path[k]))}</span></div>`});
    if(LP.pow)h+=`<div>Tren power-law <span class="num" style="float:right">${px(Math.exp(LP.pow(d)))}</span></div>`}
   t.innerHTML=h;t.style.display='block';t.style.left=Math.min(Math.max(0,e.clientX-b.left+14),W-210)+'px';t.style.top='12px'};
  s.onpointerleave=()=>{$('lptip').style.display='none';const hv=s.querySelector('#lphv');if(hv)hv.setAttribute('visibility','hidden')};
