@@ -5,11 +5,12 @@ Website riset akademik untuk prediksi harga penutupan harian kripto (BTC, XRP, H
 ## Fitur (v0.1 MVP)
 - Pilih aset (BTC / XRP / HYPE, bisa tambah aset Binance lain) dan horizon 1D / 3D / 7D
 - Model: Naive, Moving Average 7, Ridge, kNN, Random Forest, Ensemble; dilatih di browser
-- Validasi walk-forward 120 hari (retrain tiap 10 hari), metrik MAE, RMSE, MAPE, Theil's U, akurasi arah
+- Validasi walk-forward 365 hari untuk BTC/XRP, 180 hari untuk HYPE (retrain tiap 30 hari), metrik MAE, RMSE, MAPE, Theil's U, akurasi arah
+- Fitur siklus halving 4 tahunan BTC (fase siklus, hari sejak halving, Mayer multiple, jarak dari ATH) + ablation dengan/tanpa fitur siklus
 - Interval prediksi 80% / 95%, kontribusi fitur, watchlist, korelasi antar aset
 
 ## Data
-Data harian live dari Binance (`data-api.binance.vision`) dan Hyperliquid (`api.hyperliquid.xyz`). Jika API tidak terjangkau, halaman memakai snapshot bawaan (6 Des 2026) yang tertanam di `index.html` (salinan juga di `snapshot.json`).
+Riwayat penuh sejak awal: BTC sejak Juli 2010 dan XRP sejak Agustus 2014 dari Coin Metrics Community API (`community-api.coinmetrics.io`), digabung dengan candle terbaru Binance (`data-api.binance.vision`). HYPE dari Hyperliquid (`api.hyperliquid.xyz`). Jika API tidak terjangkau, halaman memakai snapshot bawaan (6 Des 2026) yang tertanam di `index.html` (salinan juga di `snapshot.json`).
 
 ## Menambah aset
 Edit array `ASSETS` di bagian atas script dalam `index.html`, atau pakai form "Tambah aset" di halaman.
