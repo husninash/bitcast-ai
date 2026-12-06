@@ -7,6 +7,7 @@ Website riset akademik untuk prediksi harga penutupan harian kripto (BTC, XRP, H
 - Model: Naive, Moving Average 7, Ridge, kNN, Random Forest, Ensemble; dilatih di browser
 - Validasi walk-forward 365 hari untuk BTC/XRP, 180 hari untuk HYPE (retrain tiap 30 hari), metrik MAE, RMSE, MAPE, Theil's U, akurasi arah
 - Fitur siklus halving 4 tahunan BTC (fase siklus, hari sejak halving, Mayer multiple, jarak dari ATH) + ablation dengan/tanpa fitur siklus
+- Proyeksi jangka panjang 30, 90, 180, 365 hari: Ridge langsung, analog siklus halving, laju tren power-law (BTC), dengan pita error dari backtest mingguan 3 tahun
 - Interval prediksi 80% / 95%, kontribusi fitur, watchlist, korelasi antar aset
 
 ## Data

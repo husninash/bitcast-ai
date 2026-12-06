@@ -108,6 +108,15 @@ footer{color:var(--mut);font-size:13px;padding-block:28px;border-top:1px solid v
  </section>
 
  <section class="sec">
+  <h2 id="lpTitle">Proyeksi jangka panjang: sampai 1 tahun ke depan</h2>
+  <p class="sub" id="lpSub">Tiga pendekatan digabung: Ridge dengan target langsung 30–365 hari, analog siklus halving (jalur harga siklus sebelumnya pada fase yang sama), dan laju tren power-law jangka panjang (khusus BTC; memakai kemiringan tren, bukan asumsi harga kembali ke garis tren). Pita kipas berasal dari error backtest, jadi melebar seiring jarak waktu.</p>
+  <div class="fig" style="min-height:400px"><svg id="lp" role="img" aria-label="Proyeksi harga 1 tahun"></svg><div class="tip" id="lptip"></div></div>
+  <div class="legend" id="lpLeg"></div>
+  <div class="scroll" style="margin-top:16px"><table id="lpTable"></table></div>
+  <div class="disc" style="margin-top:16px"><b>Batasan proyeksi 1 tahun:</b> makin jauh horizon, makin sedikit data independen untuk menguji (BTC baru punya ±16 tahun data, artinya hanya ±16 periode 1 tahun yang tidak tumpang tindih). Pita 95% bisa selebar puluhan persen. Anggap ini skenario berbasis pola historis, bukan target harga.</div>
+ </section>
+
+ <section class="sec">
   <h2>Siklus halving 4 tahunan BTC</h2>
   <p class="sub">Setiap garis adalah satu siklus: harga BTC relatif terhadap harga pada hari halving (skala log), dihitung dari hari halving sampai ±4 tahun sesudahnya. Model belajar fase siklus ini sebagai fitur.</p>
   <div class="two" style="gap:24px">
@@ -363,7 +372,7 @@ function render(){
  $('cmpSub').textContent=`${a.sym}, horizon ${state.h} hari, ${H.pred.length} titik uji walk-forward (${dStr(H.pred[0].day,true)} sampai ${dStr(H.pred[H.pred.length-1].day,true)}). Baris biru: Theil's U terendah. Coverage interval 80% di jendela uji: ${pct(H.cov80,false)}.`;
  $('cmpTable').innerHTML=`<thead><tr><th>Model</th><th class="n">MAE</th><th class="n">RMSE</th><th class="n">MAPE</th><th class="n">Theil's U</th><th class="n">Akurasi arah</th><th class="n">Arah 30h</th></tr></thead><tbody>`+
   MODELS.map(([k,n])=>{const m=H.met[k];return `<tr class="${m.u===bestU?'best':''}"><td>${n}</td><td class="n">${px(m.mae)}</td><td class="n">${px(m.rmse)}</td><td class="n">${pct(m.mape,false)}</td><td class="n">${m.u.toFixed(3)}</td><td class="n">${k==='naive'?'–':pct(m.acc,false)}</td><td class="n">${k==='naive'?'–':pct(m.acc30,false)}</td></tr>`}).join('')+'</tbody>';
- renderWatch();renderCorr();renderCycle();
+ renderWatch();renderCorr();renderCycle();renderLong();
 }
 function spark(rows,c){const v=rows.slice(-60).map(r=>r[4]),mn=Math.min(...v),mx=Math.max(...v);return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="${esc(c)}" stroke-width="1.6" vector-effect="non-scaling-stroke" points="${v.map((x,i)=>`${(i/(v.length-1)*100).toFixed(2)},${(28-(x-mn)/(mx-mn||1)*26).toFixed(2)}`).join(' ')}"/></svg>`}
 function renderWatch(){
@@ -384,6 +393,82 @@ function renderCorr(){
  const cor=(a,b)=>{const x=days.map(d=>rets[a].get(d)),y=days.map(d=>rets[b].get(d)),mx=mean(x),my=mean(y);let sxy=0,sx=0,sy=0;x.forEach((v,i)=>{sxy+=(v-mx)*(y[i]-my);sx+=(v-mx)**2;sy+=(y[i]-my)**2});return sxy/Math.sqrt(sx*sy)};
  $('corr').innerHTML=`<thead><tr><th></th>${syms.map(s=>`<th class="n">${esc(s)}</th>`).join('')}</tr></thead><tbody>`+syms.map(a=>`<tr><th>${esc(a)}</th>${syms.map(b=>{const c=a===b?1:cor(a,b);return `<td class="n" style="background:color-mix(in srgb,var(--blue) ${Math.round(Math.max(0,c)*45)}%,transparent)">${c.toFixed(2)}</td>`}).join('')}</tr>`).join('')+'</tbody>';
 }
+
+/* ===== Proyeksi jangka panjang ===== */
+const LH=[30,90,180,365],GENESIS=Date.parse('2009-01-03')/864e5;
+function powerFit(days,L,upto){let n=0,sx=0,sy=0,sxx=0,sxy=0;for(let i=0;i<=upto;i+=2){const x=Math.log(days[i]-GENESIS);if(!isFinite(x))continue;n++;sx+=x;sy+=L[i];sxx+=x*x;sxy+=x*L[i]}const b=(n*sxy-sx*sy)/(n*sxx-sx*sx),a=(sy-b*sx)/n;return d=>a+b*Math.log(d-GENESIS)}
+function analogPaths(days,L,idxOf,t,maxK){
+ const hv=halvingInfo(days[t]),out=[];
+ for(const h of HALVINGS){if(h>=hv.last)continue;const a=idxOf.get(h+hv.ds);if(a===undefined)continue;
+  const last=Math.min(a+maxK,t);if(last-a<30)continue;const path=[];for(let k=0;k<=last-a;k++)path.push(L[a+k]-L[a]);out.push({year:new Date(h*DAY).getUTCFullYear(),path})}
+ return out;
+}
+function runLong(sym,R){
+ const {rows,X}=R,days=rows.map(r=>r[0]),L=rows.map(r=>Math.log(r[4])),N=rows.length,idxOf=new Map(days.map((d,i)=>[d,i]));
+ const S0=N>1500?365:WARM,usePow=sym==='BTC',out={hz:{},bt:{}};
+ const proj=(t,h,ridge)=>{const m={};m.ridge=ridge.p(ridge.sc(X[t]));
+  if(usePow){const f=powerFit(days,L,t);m.power=f(days[t]+h)-f(days[t])}
+  const ap=analogPaths(days,L,idxOf,t,h).filter(p=>p.path.length>h);if(ap.length){const v=ap.map(p=>p.path[h]).sort((a,b)=>a-b);m.analog=v[Math.floor(v.length/2)]}
+  const vals=Object.values(m);m.ens=mean(vals);return m};
+ const fitR=(t,h)=>{const tr=[],ty=[];for(let s=S0;s+h<=t;s++){tr.push(X[s]);ty.push(L[s+h]-L[s])}if(tr.length<200)return null;const sc=scaler(tr),rd=fitRidge(tr.map(sc),ty,Math.max(50,tr.length*.1));return {sc,p:z=>rd.p(z)}};
+ for(const h of LH){
+  const bt=[];let ridge=null,lastFit=-1;
+  const t1=N-1-h,t0=Math.max(S0+400,t1-3*365);
+  for(let t=t0;t<=t1;t+=7){if(!ridge||t-lastFit>=28){ridge=fitR(t,h);lastFit=t}if(!ridge)continue;const m=proj(t,h,ridge);bt.push({t,m,act:L[t+h]-L[t]})}
+  const met={};
+  for(const k of ['naive','ridge','power','analog','ens']){const ok=bt.filter(b=>k==='naive'||b.m[k]!==undefined);if(!ok.length)continue;const e=ok.map(b=>(k==='naive'?0:b.m[k])-b.act);
+   met[k]={n:ok.length,mape:mean(ok.map((b,i)=>Math.abs(Math.exp(e[i])-1)/1)),dir:k==='naive'?null:ok.filter(b=>Math.sign(b.m[k])===Math.sign(b.act)).length/ok.length}}
+  // MAPE in price terms: |P_hat/P_act - 1|
+  const err=bt.map(b=>Math.abs(b.m.ens-b.act));
+  const ridgeF=fitR(N-1,h),m=ridgeF?proj(N-1,h,ridgeF):{ens:0};
+  out.hz[h]={m,met,q80:err.length?quant(err,.8):NaN,q95:err.length?quant(err,.95):NaN,nbt:bt.length,from:bt[0]&&days[bt[0].t],to:bt.length&&days[bt[bt.length-1].t]};
+ }
+ out.analog=analogPaths(days,L,idxOf,N-1,365);
+ out.pow=usePow?powerFit(days,L,N-1):null;
+ return out;
+}
+function lpBand(LP,k){const pts=[[0,0,0],...LH.map(h=>[h,LP.hz[h].q80,LP.hz[h].q95])].filter(p=>!isNaN(p[1]));let i=0;while(i<pts.length-2&&pts[i+1][0]<k)i++;const [a,b]=[pts[i],pts[Math.min(i+1,pts.length-1)]];const f=b[0]===a[0]?1:Math.min(1,(k-a[0])/(b[0]-a[0]));return [a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}
+function lpMid(LP,k){const pts=[[0,0],...LH.map(h=>[h,LP.hz[h].m.ens])];let i=0;while(i<pts.length-2&&pts[i+1][0]<k)i++;const [a,b]=[pts[i],pts[i+1]];return a[1]+(b[1]-a[1])*(k-a[0])/(b[0]-a[0])}
+function renderLong(){
+ const R=RES[state.sym];if(!R||!R.long){$('lpTable').innerHTML='';return}
+ const LP=R.long,a=ASSETS.find(x=>x.sym===state.sym),last=R.rows[R.rows.length-1],P=last[4];
+ $('lpTitle').textContent=`Proyeksi jangka panjang ${a.sym}: sampai 1 tahun ke depan`;
+ const y=LP.hz[365];
+ $('lpSub').textContent=`Dari close ${dStr(last[0],true)} (${px(P)}), gabungan model memproyeksikan ${px(P*Math.exp(y.m.ens))} pada ${dStr(last[0]+365,true)}${isNaN(y.q95)?' (belum bisa diuji: riwayat terlalu pendek)':`, dengan rentang 80% ${px(P*Math.exp(y.m.ens-y.q80))} – ${px(P*Math.exp(y.m.ens+y.q80))}`}. Metode: Ridge langsung, analog siklus halving${a.sym==='BTC'?', tren power-law':''}.`;
+ const nm={ridge:'Ridge',analog:'Analog siklus',power:'Power-law',ens:'Gabungan'};
+ const meth=['ridge','analog','power'].filter(k=>LH.some(h=>LP.hz[h].m[k]!==undefined));
+ $('lpTable').innerHTML=`<thead><tr><th>Horizon</th><th>Tanggal</th>${meth.map(k=>`<th class="n">${nm[k]}</th>`).join('')}<th class="n">Gabungan</th><th class="n">Rentang 80%</th><th class="n">Rentang 95%</th><th class="n">Error backtest (MAPE)</th><th class="n">Arah benar</th></tr></thead><tbody>`+
+ LH.map(h=>{const H=LP.hz[h],e=H.m.ens,M=H.met.ens,N0=H.met.naive;const c=v=>v===undefined?'<td class="n">–</td>':`<td class="n ${v>=0?'up':'dn'}">${arrow(v)} ${pct(Math.exp(v)-1)}</td>`;
+  return `<tr><td>${h} hari</td><td>${dStr(last[0]+h,true)}</td>${meth.map(k=>c(H.m[k])).join('')}<td class="n"><b>${px(P*Math.exp(e))}</b></td><td class="n">${isNaN(H.q80)?'–':px(P*Math.exp(e-H.q80))+' – '+px(P*Math.exp(e+H.q80))}</td><td class="n">${isNaN(H.q95)?'–':px(P*Math.exp(e-H.q95))+' – '+px(P*Math.exp(e+H.q95))}</td><td class="n">${M?pct(M.mape,false)+(N0?` <span class="status">(naive ${pct(N0.mape,false)})</span>`:''):'–'}</td><td class="n">${M&&M.dir!==null?pct(M.dir,false):'–'}</td></tr>`}).join('')+
+ `</tbody>`;
+ const bt=LP.hz[365];
+ $('lpLeg').innerHTML=`<span><i style="background:${esc(col(a))}"></i>Aktual</span><span><i style="background:var(--blue)"></i>Proyeksi gabungan</span><span><i style="background:var(--blue);opacity:.35;height:10px"></i>Rentang 80% / 95%</span>${LP.analog.map(p=>`<span><i style="background:${CYC_COL[HALVINGS.findIndex(h=>new Date(h*DAY).getUTCFullYear()===p.year)]}"></i>Analog siklus ${p.year}</span>`).join('')}${LP.pow?'<span><i style="background:var(--mut)"></i>Tren power-law</span>':''}<span class="status">Backtest 365 hari: ${bt.nbt} titik mingguan${bt.from?`, origin ${dStr(bt.from,true)} – ${dStr(bt.to,true)}`:''}</span>`;
+ drawLong();
+}
+function drawLong(){
+ const s=$('lp'),R=RES[state.sym];if(!R||!R.long)return;const LP=R.long,W=s.clientWidth,H=s.clientHeight,narrow=W<520;if(!W)return;
+ const a=ASSETS.find(x=>x.sym===state.sym),rows=R.rows.slice(-730),last=R.rows[R.rows.length-1],P=last[4],x0=rows[0][0],x1=last[0]+365;
+ const fan=[];for(let k=0;k<=365;k+=5){const m=lpMid(LP,k),[q8,q9]=lpBand(LP,k);fan.push({day:last[0]+k,m:Math.log(P)+m,l8:Math.log(P)+m-q8,h8:Math.log(P)+m+q8,l9:Math.log(P)+m-q9,h9:Math.log(P)+m+q9})}
+ const an=LP.analog.map(p=>({year:p.year,pts:p.path.filter((_,k)=>k%3===0||k===p.path.length-1).map((v,j,arr)=>({day:last[0]+Math.min(j*3,p.path.length-1),v:Math.log(P)+v}))}));
+ const vals=[...rows.map(r=>Math.log(r[4])),...fan.flatMap(f=>[f.l9,f.h9].filter(isFinite)),...an.flatMap(p=>p.pts.map(q=>q.v))];
+ let lo=Math.min(...vals),hi=Math.max(...vals);const pd=(hi-lo)*.05;lo-=pd;hi+=pd;
+ const ml=narrow?8:70,mr=10,mt=10,mb=28,X=d=>ml+(d-x0)/(x1-x0)*(W-ml-mr),Y=v=>mt+(1-(v-lo)/(hi-lo))*(H-mt-mb);
+ const pth=(pts,f)=>pts.map((p,i)=>(i?'L':'M')+X(p.day).toFixed(1)+','+Y(f(p)).toFixed(1)).join('');
+ let g='';
+ for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,yy=Y(v);g+=`<line x1="${ml}" x2="${W-mr}" y1="${yy}" y2="${yy}" stroke="var(--line)"/>`+(narrow?(i>0&&i<4?`<text x="${ml+2}" y="${yy-4}" font-size="11" fill="var(--mut)">${px(Math.exp(v))}</text>`:''):`<text x="${ml-8}" y="${yy+4}" text-anchor="end" font-size="12" fill="var(--mut)" font-family="JetBrains Mono">${px(Math.exp(v))}</text>`)}
+ for(let d=x0;d<=x1;d+=1){const dt=new Date(d*DAY);if(dt.getUTCDate()===1&&dt.getUTCMonth()%(narrow?6:3)===0)g+=`<text x="${X(d)}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mut)">${new Intl.DateTimeFormat('id-ID',{month:'short',year:'2-digit',timeZone:'UTC'}).format(dt)}</text>`}
+ g+=`<rect x="${X(last[0])}" y="${mt}" width="${X(x1)-X(last[0])}" height="${H-mt-mb}" fill="var(--panel)"/>`;
+ const ok=fan.filter(f=>isFinite(f.l9));
+ if(ok.length>1){const band=(l,h)=>pth(ok,p=>p[h])+[...ok].reverse().map(p=>'L'+X(p.day).toFixed(1)+','+Y(p[l]).toFixed(1)).join('')+'Z';g+=`<path d="${band('l9','h9')}" fill="var(--blue)" opacity=".08"/><path d="${band('l8','h8')}" fill="var(--blue)" opacity=".15"/>`}
+ if(LP.pow){const pp=[];for(let d=x0;d<=x1;d+=7)pp.push({day:d,v:LP.pow(d)});g+=`<path d="${pth(pp,p=>p.v)}" fill="none" stroke="var(--mut)" stroke-width="1.4" stroke-dasharray="6 4"/>`}
+ an.forEach(p=>{const ci=HALVINGS.findIndex(h=>new Date(h*DAY).getUTCFullYear()===p.year);g+=`<path d="${pth(p.pts,q=>q.v)}" fill="none" stroke="${CYC_COL[ci]}" stroke-width="1.3" opacity=".9"/>`});
+ g+=`<path d="${pth(rows.map(r=>({day:r[0],v:Math.log(r[4])})),p=>p.v)}" fill="none" stroke="${esc(col(a))}" stroke-width="2"/>`;
+ g+=`<path d="${pth(fan,p=>p.m)}" fill="none" stroke="var(--blue)" stroke-width="2.4"/>`;
+ LH.forEach(h=>{const v=Math.log(P)+LP.hz[h].m.ens;g+=`<circle cx="${X(last[0]+h)}" cy="${Y(v)}" r="4" fill="var(--blue)"/>`});
+ g+=`<text x="${X(last[0])+6}" y="${mt+14}" font-size="12" fill="var(--mut)">Proyeksi 1 tahun (skala log)</text>`;
+ s.innerHTML=g;
+}
+const rol=new ResizeObserver(()=>drawLong());rol.observe($('lp'));
 
 /* ===== Siklus halving ===== */
 const CYC_COL=['#94a3b8','#a78bfa','#0ea5e9','#F7931A'];
@@ -462,7 +547,7 @@ const tick=()=>new Promise(r=>setTimeout(r,0));
 async function trainAll(){
  const order=[state.sym,...ASSETS.map(a=>a.sym).filter(s=>s!==state.sym)];
  if(order[0]!=='BTC'&&!RES.BTC){}
- let i=0;for(const s of order){if(DATA[s]&&!RES[s]){await tick();try{RES[s]=runAsset(s)}catch(e){console.error(e)}}$('prog').style.width=(++i/order.length*100)+'%';render()}
+ let i=0;for(const s of order){if(DATA[s]&&!RES[s]){await tick();try{RES[s]=runAsset(s);RES[s].long=runLong(s,RES[s])}catch(e){console.error(e)}}$('prog').style.width=(++i/order.length*100)+'%';render()}
  setTimeout(()=>$('prog').style.width='0',600);
 }
 function status(){
