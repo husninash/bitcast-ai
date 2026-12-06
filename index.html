@@ -92,6 +92,14 @@ footer{color:var(--mut);font-size:13px;padding-block:28px;border-top:1px solid v
  <div class="legend" id="legend"></div>
  <p class="status" id="dataStatus"></p>
 
+ <h2 style="margin-top:28px" id="chgTitle">Prediksi perubahan vs perubahan aktual</h2>
+ <p class="sub">Cara jujur menilai model: bandingkan <b>perubahan</b> yang diprediksi dengan perubahan yang benar-benar terjadi, bukan garis harga. Batang = perubahan aktual (hijau jika arah prediksi benar, merah jika salah). Titik biru = perubahan yang diprediksi model pada hari itu.</p>
+ <div class="fig" style="min-height:300px"><svg id="chg" role="img" aria-label="Prediksi perubahan vs perubahan aktual"></svg><div class="tip" id="tip2"></div></div>
+ <div class="legend" id="leg2"></div>
+ <details class="card" style="margin-top:16px"><summary style="cursor:pointer;font-weight:600">Kenapa garis prediksi harga kelihatan cuma "telat" dari aktual?</summary>
+  <p class="sub" style="margin:10px 0 0">Karena harga besok hampir selalu dekat dengan harga hari ini. Model memprediksi <i>perubahan</i> (log return) yang kecil, misalnya ±0,5%, lalu menambahkannya ke harga hari ini. Kalau hasilnya digambar sebagai garis harga, garisnya pasti menempel ke harga kemarin dan terlihat seperti salinan yang tergeser 1 hari. Ini efek "persistence" yang muncul di hampir semua model harga harian, termasuk LSTM di banyak paper. Karena itu garis tersebut sudah dihapus dari grafik harga. Ukuran yang benar adalah grafik perubahan di atas, akurasi arah, korelasi prediksi-aktual, dan Theil's U terhadap baseline naif. Hasil jujurnya: sinyal di horizon harian memang tipis.</p>
+ </details>
+
  <div class="disc"><b>Penafian:</b> seluruh prediksi di BITCAST AI adalah eksperimen akademik dan edukasi, bukan saran investasi atau sinyal jual-beli. Harga kripto sangat volatil dan model bisa salah besar.</div>
 
  <section class="sec two">
@@ -186,6 +194,7 @@ const FN=['Return 1 hari','Return 3 hari','Return 7 hari','Return 30 hari','Lag 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mean=a=>a.reduce((s,x)=>s+x,0)/(a.length||1);
+const corr=(x,y)=>{const mx=mean(x),my=mean(y);let a=0,b=0,c=0;x.forEach((v,i)=>{a+=(v-mx)*(y[i]-my);b+=(v-mx)**2;c+=(y[i]-my)**2});return b&&c?a/Math.sqrt(b*c):0};
 const sdv=a=>{const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))};
 const quant=(a,q)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(q*s.length))]};
 const DAY=864e5,todayIdx=Math.floor(Date.now()/DAY);
@@ -316,7 +325,7 @@ function runAsset(sym){
    const e=pred.map(p=>p.base*Math.exp(p.ret[k])-p.act);
    const dirOk=pred.filter(p=>Math.sign(p.ret[k]||1e-12)===Math.sign(p.act-p.base));
    const last30=pred.slice(-30);
-   met[k]={mae:mean(e.map(Math.abs)),rmse:Math.sqrt(mean(e.map(x=>x*x))),mape:mean(pred.map((p,i)=>Math.abs(e[i])/p.act)),acc:dirOk.length/pred.length,acc30:last30.filter(p=>Math.sign(p.ret[k]||1e-12)===Math.sign(p.act-p.base)).length/last30.length};
+   met[k]={mae:mean(e.map(Math.abs)),rmse:Math.sqrt(mean(e.map(x=>x*x))),mape:mean(pred.map((p,i)=>Math.abs(e[i])/p.act)),acc:dirOk.length/pred.length,acc30:last30.filter(p=>Math.sign(p.ret[k]||1e-12)===Math.sign(p.act-p.base)).length/last30.length,ic:corr(pred.map(p=>p.ret[k]),pred.map(p=>Math.log(p.act/p.base)))};
   }
   for(const k in met)met[k].u=met[k].rmse/met.naive.rmse;
   const z=fm.sc(X[N-1]);
@@ -354,9 +363,9 @@ function render(){
   ['Perubahan prediksi',`<span class="${fret>=0?'up':'dn'}">${arrow(fret)} ${pct(Math.exp(fret)-1)}</span>`,`horizon ${state.h} hari`],
   ['Akurasi arah 30 hari',pct(M.acc30,false),`naive tebak naik: ${pct(H.met.naive.acc30,false)}`]
  ].map(k=>`<div class="card kpi"><div class="l">${k[0]}</div><div class="v num">${k[1]}</div><div class="d">${k[2]}</div></div>`).join('');
- $('chartTitle').textContent=`${a.sym}: harga aktual 90 hari vs prediksi ${state.h}D`;
- $('legend').innerHTML=`<span><i style="background:${esc(col(a))}"></i>Aktual (${esc(a.sym)})</span><span><i style="background:var(--blue)"></i>Prediksi walk-forward: ${mname}</span><span><i style="background:var(--blue);opacity:.35;height:10px"></i>Interval 80% / 95%</span>`;
- drawChart();
+ $('chartTitle').textContent=`${a.sym}: harga aktual 90 hari dan prediksi ke depan`;
+ $('legend').innerHTML=`<span><i style="background:${esc(col(a))}"></i>Aktual (${esc(a.sym)})</span><span><i style="background:var(--blue)"></i>Prediksi ke depan: ${mname}</span><span><i style="background:var(--blue);opacity:.35;height:10px"></i>Interval 80% / 95%</span>`;
+ drawChart();drawChg();
  // tabel prediksi 7 hari (interpolasi log-return di antara 1,3,7)
  const r1=R.hz[1].fc[mk],r3=R.hz[3].fc[mk],r7=R.hz[7].fc[mk];
  const q=d=>{const a1=R.hz[1],a3=R.hz[3],a7=R.hz[7];return d<=1?[a1.q80,a1.q95]:d<=3?[a1.q80+(a3.q80-a1.q80)*(d-1)/2,a1.q95+(a3.q95-a1.q95)*(d-1)/2]:[a3.q80+(a7.q80-a3.q80)*(d-3)/4,a3.q95+(a7.q95-a3.q95)*(d-3)/4]};
@@ -370,8 +379,8 @@ function render(){
  // perbandingan model
  const bestU=Math.min(...MODELS.slice(2).map(([k])=>H.met[k].u));
  $('cmpSub').textContent=`${a.sym}, horizon ${state.h} hari, ${H.pred.length} titik uji walk-forward (${dStr(H.pred[0].day,true)} sampai ${dStr(H.pred[H.pred.length-1].day,true)}). Baris biru: Theil's U terendah. Coverage interval 80% di jendela uji: ${pct(H.cov80,false)}.`;
- $('cmpTable').innerHTML=`<thead><tr><th>Model</th><th class="n">MAE</th><th class="n">RMSE</th><th class="n">MAPE</th><th class="n">Theil's U</th><th class="n">Akurasi arah</th><th class="n">Arah 30h</th></tr></thead><tbody>`+
-  MODELS.map(([k,n])=>{const m=H.met[k];return `<tr class="${m.u===bestU?'best':''}"><td>${n}</td><td class="n">${px(m.mae)}</td><td class="n">${px(m.rmse)}</td><td class="n">${pct(m.mape,false)}</td><td class="n">${m.u.toFixed(3)}</td><td class="n">${k==='naive'?'–':pct(m.acc,false)}</td><td class="n">${k==='naive'?'–':pct(m.acc30,false)}</td></tr>`}).join('')+'</tbody>';
+ $('cmpTable').innerHTML=`<thead><tr><th>Model</th><th class="n">MAE</th><th class="n">RMSE</th><th class="n">MAPE</th><th class="n">Theil's U</th><th class="n">Akurasi arah</th><th class="n">Arah 30h</th><th class="n">Korelasi prediksi-aktual</th></tr></thead><tbody>`+
+  MODELS.map(([k,n])=>{const m=H.met[k];return `<tr class="${m.u===bestU?'best':''}"><td>${n}</td><td class="n">${px(m.mae)}</td><td class="n">${px(m.rmse)}</td><td class="n">${pct(m.mape,false)}</td><td class="n">${m.u.toFixed(3)}</td><td class="n">${k==='naive'?'–':pct(m.acc,false)}</td><td class="n">${k==='naive'?'–':pct(m.acc30,false)}</td><td class="n">${k==='naive'?'–':m.ic.toFixed(3)}</td></tr>`}).join('')+'</tbody>';
  renderWatch();renderCorr();renderCycle();renderLong();
 }
 function spark(rows,c){const v=rows.slice(-60).map(r=>r[4]),mn=Math.min(...v),mx=Math.max(...v);return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="${esc(c)}" stroke-width="1.6" vector-effect="non-scaling-stroke" points="${v.map((x,i)=>`${(i/(v.length-1)*100).toFixed(2)},${(28-(x-mn)/(mx-mn||1)*26).toFixed(2)}`).join(' ')}"/></svg>`}
@@ -524,8 +533,7 @@ function drawChart(){
  g+=`<rect x="${X(last[0]+.5)}" y="${mt}" width="${X(x1)-X(last[0]+.5)}" height="${Hh-mt-mb}" fill="var(--panel)"/>`;
  g+=`<path d="${band('l9','h9')}" fill="var(--blue)" opacity=".08"/><path d="${band('l8','h8')}" fill="var(--blue)" opacity=".15"/>`;
  g+=`<path d="${line(rows.map(r=>({day:r[0],v:r[4]})),p=>p.v)}" fill="none" stroke="${esc(col(a))}" stroke-width="2.2"/>`;
- g+=`<path d="${line(pred,p=>p.v)}" fill="none" stroke="var(--blue)" stroke-width="1.6" stroke-dasharray="4 3"/>`;
- g+=`<path d="${line(fb,p=>p.v)}" fill="none" stroke="var(--blue)" stroke-width="2.2"/>`;
+  g+=`<path d="${line(fb,p=>p.v)}" fill="none" stroke="var(--blue)" stroke-width="2.2"/>`;
  g+=`<circle cx="${X(fdays[state.h-1].day)}" cy="${Y(fdays[state.h-1].v)}" r="4.5" fill="var(--blue)"/>`;
  g+=`<text x="${X(last[0]+.5)+4}" y="${mt+14}" font-size="12" fill="var(--mut)">Prediksi</text>`;
  g+=`<line id="hv" y1="${mt}" y2="${Hh-mb}" stroke="var(--mut)" stroke-dasharray="2 3" visibility="hidden"/>`;
@@ -535,12 +543,28 @@ function drawChart(){
   const hv=s.querySelector('#hv');hv.setAttribute('x1',X(d));hv.setAttribute('x2',X(d));hv.setAttribute('visibility','visible');
   const f=fm.get(d),t=$('tip');let h=`<b>${dStr(d,true)}</b>`;
   if(actual.has(d))h+=`<div>Aktual <span class="num" style="float:right">${px(actual.get(d))}</span></div>`;
-  if(pm.has(d))h+=`<div>Prediksi ${state.h}D <span class="num" style="float:right">${px(pm.get(d))}</span></div>`;
   if(f)h+=`<div>Prediksi <span class="num" style="float:right">${px(f.v)}</span></div><div class="status">80%: ${px(f.l8)} – ${px(f.h8)}<br>95%: ${px(f.l9)} – ${px(f.h9)}</div>`;
   t.innerHTML=h;t.style.display='block';const lx=e.clientX-b.left;t.style.left=Math.min(Math.max(0,lx+14),W-200)+'px';t.style.top='16px'};
  s.onpointerleave=()=>{$('tip').style.display='none';const hv=s.querySelector('#hv');if(hv)hv.setAttribute('visibility','hidden')};
 }
 const ro=new ResizeObserver(()=>drawChart());ro.observe($('chart'));
+function drawChg(){
+ const s=$('chg'),R=RES[state.sym];if(!R)return;const W=s.clientWidth,H=s.clientHeight,narrow=W<520;if(!W)return;
+ const mk=state.model,P=R.hz[state.h].pred.slice(-90).map(p=>({day:p.day,a:Math.log(p.act/p.base),p:p.ret[mk]}));
+ const hit=P.filter(q=>Math.sign(q.p||1e-12)===Math.sign(q.a)).length,mx=Math.max(...P.map(q=>Math.max(Math.abs(q.a),Math.abs(q.p))))*1.08||.01;
+ const ml=narrow?8:56,mr=8,mt=10,mb=26,bw=(W-ml-mr)/P.length,X=i=>ml+i*bw+bw/2,Y=v=>mt+(1-(v+mx)/(2*mx))*(H-mt-mb);
+ let g='';
+ [-mx*.8,-mx*.4,0,mx*.4,mx*.8].forEach(v=>{g+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===0?'var(--mut)':'var(--line)'}"/>`;if(!narrow||v===0)g+=`<text x="${narrow?ml+2:ml-6}" y="${Y(v)+(narrow?-4:4)}" text-anchor="${narrow?'start':'end'}" font-size="11" fill="var(--mut)">${pct(Math.exp(v)-1)}</text>`});
+ P.forEach((q,i)=>{const ok=Math.sign(q.p||1e-12)===Math.sign(q.a),y0=Y(0),y1=Y(q.a);g+=`<rect x="${(X(i)-bw*.4).toFixed(1)}" y="${Math.min(y0,y1).toFixed(1)}" width="${(bw*.8).toFixed(1)}" height="${Math.max(1,Math.abs(y1-y0)).toFixed(1)}" fill="var(--${ok?'up':'dn'})" opacity=".45"/><circle cx="${X(i).toFixed(1)}" cy="${Y(q.p).toFixed(1)}" r="${narrow?2.2:3}" fill="var(--blue)"/>`});
+ for(let i=0;i<P.length;i+=narrow?30:15)g+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mut)">${dStr(P[i].day)}</text>`;
+ s.innerHTML=g;
+ const avgP=mean(P.map(q=>Math.abs(q.p))),avgA=mean(P.map(q=>Math.abs(q.a))),ic=corr(P.map(q=>q.p),P.map(q=>q.a));
+ $('chgTitle').textContent=`Prediksi perubahan ${state.h}D vs perubahan aktual (${P.length} hari uji terakhir)`;
+ $('leg2').innerHTML=`<span>Arah benar <b class="num">${hit}/${P.length}</b> (${pct(hit/P.length,false)})</span><span>Korelasi prediksi-aktual <b class="num">${ic.toFixed(3)}</b></span><span>Rata-rata besar prediksi <b class="num">${pct(avgP,false)}</b> vs aktual <b class="num">${pct(avgA,false)}</b></span>`;
+ s.onpointermove=e=>{const b=s.getBoundingClientRect(),i=Math.floor((e.clientX-b.left-ml)/bw);const q=P[i];if(!q)return;const t=$('tip2');t.innerHTML=`<b>${dStr(q.day,true)}</b><div>Aktual <span class="num" style="float:right">${pct(Math.exp(q.a)-1)}</span></div><div>Prediksi <span class="num" style="float:right">${pct(Math.exp(q.p)-1)}</span></div>`;t.style.display='block';t.style.left=Math.min(Math.max(0,e.clientX-b.left+14),W-200)+'px';t.style.top='12px'};
+ s.onpointerleave=()=>{$('tip2').style.display='none'};
+}
+const ro2=new ResizeObserver(()=>drawChg());ro2.observe($('chg'));
 
 /* ===== Alur ===== */
 const tick=()=>new Promise(r=>setTimeout(r,0));
