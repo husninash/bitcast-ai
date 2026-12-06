@@ -9,6 +9,7 @@ Website riset akademik untuk prediksi harga penutupan harian kripto (BTC, XRP, H
 - Fitur siklus halving 4 tahunan BTC (fase siklus, hari sejak halving, Mayer multiple, jarak dari ATH) + ablation dengan/tanpa fitur siklus
 - Proyeksi jangka panjang 30, 90, 180, 365 hari: Ridge langsung, analog siklus halving, laju tren power-law (BTC), dengan pita error dari backtest mingguan 3 tahun
 - Fitur funding rate (Binance Futures, Hyperliquid), on-chain (Coin Metrics: alamat aktif, transaksi, hash rate), sentimen (Fear & Greed alternative.me) + ablation per kelompok fitur
+- Skenario 10 tahun (bear/base/bull) dari koridor tren power-law + uji out-of-sample dari 2016 (BTC, XRP; HYPE tidak ditampilkan karena riwayat terlalu pendek)
 - Interval prediksi 80% / 95%, kontribusi fitur, watchlist, korelasi antar aset
 
 ## Data

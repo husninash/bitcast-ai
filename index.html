@@ -126,6 +126,16 @@ footer{color:var(--mut);font-size:13px;padding-block:28px;border-top:1px solid v
  </section>
 
  <section class="sec">
+  <h2 id="tenTitle">Skenario jangka sangat panjang: sampai 10 tahun</h2>
+  <p class="disc" style="margin:0 0 12px;background:var(--panel);color:var(--ink)"><b>Ini skenario, bukan prediksi atau saran investasi.</b> Model 10 tahun hanya bisa berasumsi bahwa pola pertumbuhan jangka panjang di masa lalu (tren power-law) berlanjut. Regulasi, teknologi, atau krisis bisa mematahkan asumsi itu kapan saja. Bear/base/bull diambil dari seberapa jauh harga historis pernah berada di bawah atau di atas tren.</p>
+  <p class="sub" id="tenSub"></p>
+  <div class="fig" style="min-height:420px"><svg id="ten" role="img" aria-label="Skenario harga 10 tahun"></svg><div class="tip" id="tentip"></div></div>
+  <div class="legend" id="tenLeg"></div>
+  <div class="scroll" style="margin-top:16px"><table id="tenTable"></table></div>
+  <p class="sub" id="tenBt" style="margin-top:12px"></p>
+ </section>
+
+ <section class="sec">
   <h2>Siklus halving 4 tahunan BTC</h2>
   <p class="sub">Setiap garis adalah satu siklus: harga BTC relatif terhadap harga pada hari halving (skala log), dihitung dari hari halving sampai ±4 tahun sesudahnya. Model belajar fase siklus ini sebagai fitur.</p>
   <div class="two" style="gap:24px">
@@ -402,7 +412,7 @@ function render(){
  const nb=H.met.abl_base;
  $('ablTable').innerHTML=`<thead><tr><th>Kelompok fitur</th><th class="n">Theil's U</th><th class="n">vs dasar</th><th class="n">Akurasi arah</th><th class="n">Korelasi prediksi-aktual</th></tr></thead><tbody>`+ABL.map(([k,n])=>{const m=H.met[k],d=m.u-nb.u;return `<tr><td>${n}</td><td class="n">${m.u.toFixed(4)}</td><td class="n ${k==='abl_base'?'':d<0?'up':'dn'}">${k==='abl_base'?'–':(d<0?'▼ ':'▲ ')+Math.abs(d).toFixed(4)}</td><td class="n">${pct(m.acc,false)}</td><td class="n">${m.ic.toFixed(3)}</td></tr>`}).join('')+'</tbody>';
  $('ablSub').textContent=`${a.sym}, horizon ${state.h} hari, ${H.pred.length} hari uji. Ketersediaan data: funding sejak ${a.sym==='HYPE'?'Des 2024':a.sym==='BTC'?'Sep 2019':'Jan 2020'}, Fear & Greed sejak Feb 2018, on-chain ${a.sym==='HYPE'?'tidak tersedia untuk HYPE':'sejak awal'}. Hari tanpa data diisi nilai netral (0). Theil's U lebih kecil = lebih baik; panah hijau berarti kelompok itu menurunkan error dibanding fitur dasar.`;
- renderWatch();renderCorr();renderCycle();renderLong();
+ renderWatch();renderCorr();renderCycle();renderLong();renderTen();
 }
 function spark(rows,c){const v=rows.slice(-60).map(r=>r[4]),mn=Math.min(...v),mx=Math.max(...v);return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="${esc(c)}" stroke-width="1.6" vector-effect="non-scaling-stroke" points="${v.map((x,i)=>`${(i/(v.length-1)*100).toFixed(2)},${(28-(x-mn)/(mx-mn||1)*26).toFixed(2)}`).join(' ')}"/></svg>`}
 function renderWatch(){
@@ -513,6 +523,76 @@ function drawLong(){
  s.onpointerleave=()=>{$('lptip').style.display='none';const hv=s.querySelector('#lphv');if(hv)hv.setAttribute('visibility','hidden')};
 }
 const rol=new ResizeObserver(()=>drawLong());rol.observe($('lp'));
+
+/* ===== Skenario 10 tahun (koridor power-law) ===== */
+const TEN={BTC:{origin:'2009-01-03',fitFrom:'2011-01-01',resFrom:'2015-01-01',note:'Tren power-law BTC: log(harga) linear terhadap log(umur jaringan sejak blok genesis 3 Jan 2009).'},XRP:{origin:'2012-06-02',fitFrom:'2014-09-01',resFrom:'2017-01-01',note:'XRP: tren power-law dari peluncuran XRP Ledger (Jun 2012). Kecocokannya jauh lebih lemah dari BTC, anggap sangat spekulatif.'}};
+const TY=[1,2,3,5,7,10];
+function tenModel(sym,uptoDay){
+ const cfg=TEN[sym];if(!cfg)return null;const o=Date.parse(cfg.origin)/DAY,rf=Date.parse(cfg.resFrom)/DAY,fit0=Date.parse(cfg.fitFrom)/DAY;
+ const rows=closedRows(sym).filter(r=>r[0]<=uptoDay&&r[0]>=fit0);if(rows.length<800)return null;let n=0,sx=0,sy=0,sxx=0,sxy=0;
+ rows.forEach(r=>{const x=Math.log(r[0]-o),y=Math.log(r[4]);n++;sx+=x;sy+=y;sxx+=x*x;sxy+=x*y});
+ const b=(n*sxy-sx*sy)/(n*sxx-sx*sx),a=(sy-b*sx)/n,f=d=>a+b*Math.log(d-o);
+ const E=new Map(rows.map(r=>[r[0],Math.log(r[4])-f(r[0])])),recent=rows.filter(r=>r[0]>=rf).map(r=>E.get(r[0]));
+ const m=recent.length>200?mean(recent):mean([...E.values()]);
+ // asumsi: jarak harga ke tren menutup secara linear dalam satu siklus halving (4 tahun)
+ const phi=0,pred=(e0,h)=>m+(e0-m)*Math.max(0,1-h/1461);
+ // sebaran error historis per horizon (origin harian, tumpang tindih)
+ const qs={},grid=[];for(let h=30;h<=3653;h+=60)grid.push(h);if(grid[grid.length-1]!==3653)grid.push(3653);
+ let lastOk=null;
+ grid.forEach(h=>{const er=[];rows.forEach(r=>{const e2=E.get(r[0]+h);if(e2!==undefined)er.push(e2-pred(E.get(r[0]),h))});
+  if(er.length>=180){lastOk={n:er.length,q05:quant(er,.05),q20:quant(er,.2),q50:quant(er,.5),q80:quant(er,.8),q95:quant(er,.95),ext:false};qs[h]=lastOk}else if(lastOk)qs[h]={...lastOk,n:er.length,ext:true}});
+ const Q=h=>{if(h<=0)return {q05:0,q20:0,q50:0,q80:0,q95:0};let k=grid.find(g=>g>=h)??3653;const v=qs[k]||{q05:0,q20:0,q50:0,q80:0,q95:0,ext:true};const fr=Math.min(1,h/30);return h<30?Object.fromEntries(Object.entries(v).map(([kk,vv])=>[kk,typeof vv==='number'?vv*fr:vv])):v};
+ const lastRow=rows[rows.length-1],e0=E.get(lastRow[0]);
+ const at=(d,k)=>{const h=d-lastRow[0];return f(d)+pred(e0,h)+Q(h)[k]};
+ const ss=1-recent.reduce((s,v)=>s+(v-mean(recent))**2,0)/rows.filter(r=>r[0]>=rf).reduce((s,r)=>{const y=Math.log(r[4]);return s+(y-mean(rows.filter(q=>q[0]>=rf).map(q=>Math.log(q[4]))))**2},0);
+ return {f,b,phi,m,e0,at,Q,r2:ss,cfg,lastDay:lastRow[0]};
+}
+function renderTen(){
+ const sym=state.sym,a=ASSETS.find(x=>x.sym===sym),rows=closedRows(sym);
+ const svg=$('ten');
+ if(!TEN[sym]||!rows.length){$('tenTitle').textContent=`Skenario 10 tahun ${sym}: tidak ditampilkan`;$('tenSub').textContent=`${sym} baru punya riwayat ${rows.length} hari (sejak ${rows.length?dStr(rows[0][0],true):'–'}). Itu terlalu pendek untuk menarik tren 10 tahun yang masuk akal; angka apa pun di sini hanya tebakan. Untuk HYPE, gunakan proyeksi 1 tahun di atas.`;svg.innerHTML='';$('tenTable').innerHTML='';$('tenLeg').innerHTML='';$('tenBt').textContent='';return}
+ const M=tenModel(sym,Infinity),last=rows[rows.length-1],P=last[4],cur=Math.log(P)-M.f(last[0]);
+ $('tenTitle').textContent=`Skenario ${sym} sampai 10 tahun ke depan`;
+ const tgt=last[0]+3652,base=Math.exp(M.at(tgt,'q50'));
+ $('tenSub').textContent=`${M.cfg.note} Sekarang harga ${px(P)} berada ${pct(Math.exp(cur)-1)} dari garis tren. Skenario base untuk ${dStr(tgt,true)}: ${px(base)} (bear ${px(Math.exp(M.at(tgt,'q20')))}, bull ${px(Math.exp(M.at(tgt,'q80')))}). Asumsi: jarak harga ke tren menutup bertahap dalam satu siklus halving (±4 tahun), lalu harga mengikuti tren. Rentang bear/bull dari sebaran error historis model yang sama untuk horizon yang sama. Catatan: rentang ini in-sample (tren dilatih pada data yang sama), jadi kemungkinan terlalu sempit; lihat uji jujur di bawah tabel${M.Q(3653).ext?'; untuk horizon terpanjang data belum cukup, jadi rentangnya disalin dari horizon terpanjang yang bisa diuji (kemungkinan terlalu sempit)':''}.`;
+ const sc=k=>d=>Math.exp(M.at(d,k));
+ $('tenTable').innerHTML=`<thead><tr><th>Horizon</th><th>Tanggal</th><th class="n">Bear (20%)</th><th class="n">Base (median)</th><th class="n">Bull (80%)</th><th class="n">Rentang ekstrem 5–95%</th><th class="n">Pertumbuhan/tahun (base)</th></tr></thead><tbody>`+
+  TY.map(y=>{const d=last[0]+Math.round(y*365.25),b=sc('q50')(d),cagr=(b/P)**(1/y)-1;return `<tr><td>${y} tahun</td><td>${dStr(d,true)}</td><td class="n">${px(sc('q20')(d))}</td><td class="n"><b>${px(b)}</b></td><td class="n">${px(sc('q80')(d))}</td><td class="n">${px(sc('q05')(d))} – ${px(sc('q95')(d))}</td><td class="n ${cagr>=0?'up':'dn'}">${pct(cagr)}</td></tr>`}).join('')+'</tbody>';
+ // uji jujur: model dibuat 10 tahun lalu
+ const past=last[0]-3652,Mp=tenModel(sym,past),pp=rows.find(r=>r[0]>=past);
+ if(Mp&&pp&&isFinite(Mp.b)&&Mp.lastDay>=past-5){const pb=Math.exp(Mp.at(last[0],'q50')),lo=Math.exp(Mp.at(last[0],'q20')),hi=Math.exp(Mp.at(last[0],'q80')),inR=P>=lo&&P<=hi;
+  $('tenBt').innerHTML=`<b>Uji jujur:</b> kalau model yang sama dibuat pada ${esc(dStr(pp[0],true))} (harga saat itu ${esc(px(pp[4]))}), skenario base untuk hari ini adalah ${esc(px(pb))} dengan rentang bear–bull ${esc(px(lo))} – ${esc(px(hi))}. Harga aktual hari ini ${esc(px(P))}, ${inR?'masuk':'di luar'} rentang itu (selisih base ${esc(pct(P/pb-1))}).`}else $('tenBt').textContent='';
+ drawTen(M,rows,a);
+}
+function drawTen(M,rows,a){
+ const s=$('ten'),W=s.clientWidth,H=s.clientHeight,narrow=W<520;if(!W||!M)return;
+ const last=rows[rows.length-1],x0=Math.max(rows[0][0],Date.parse('2013-01-01')/DAY),x1=last[0]+3653;
+ const hist=rows.filter(r=>r[0]>=x0&&r[0]%3===0),fut=[];for(let d=x0;d<=x1;d+=15)fut.push(d);
+ const L=(d,k)=>M.at(d,k),fd0=fut.filter(d=>d>=last[0]),vals=[...hist.map(r=>Math.log(r[4])),...fd0.flatMap(d=>[L(d,'q05'),L(d,'q95')])];
+ const lo=Math.min(...vals),hi=Math.max(...vals),ml=narrow?8:70,mr=10,mt=44,mb=28,X=d=>ml+(d-x0)/(x1-x0)*(W-ml-mr),Y=v=>mt+(1-(v-lo)/(hi-lo))*(H-mt-mb);
+ const pth=(ds,f)=>ds.map((d,i)=>(i?'L':'M')+X(d).toFixed(1)+','+Y(f(d)).toFixed(1)).join('');
+ const band=(k1,k2)=>pth(fd0,d=>L(d,k2))+[...fd0].reverse().map(d=>'L'+X(d).toFixed(1)+','+Y(L(d,k1)).toFixed(1)).join('')+'Z';
+ let g='';
+ const dec=Math.floor(lo/Math.LN10),deh=Math.ceil(hi/Math.LN10);for(let e=dec;e<=deh;e++){const v=e*Math.LN10;if(v<lo||v>hi)continue;g+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${narrow?ml+2:ml-8}" y="${Y(v)+(narrow?-4:4)}" text-anchor="${narrow?'start':'end'}" font-size="12" fill="var(--mut)" stroke="var(--bg)" stroke-width="3" paint-order="stroke">${px(10**e)}</text>`}
+ for(let y=2013;y<=new Date(x1*DAY).getUTCFullYear();y+=narrow?4:2){const d=Date.UTC(y,0,1)/DAY;if(d>=x0)g+=`<text x="${X(d)}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mut)">${y}</text>`}
+ g+=`<rect x="${X(last[0])}" y="${mt}" width="${X(x1)-X(last[0])}" height="${H-mt-mb}" fill="var(--panel)"/>`;
+ g+=`<path d="${band('q05','q95')}" fill="var(--blue)" opacity=".07"/><path d="${band('q20','q80')}" fill="var(--blue)" opacity=".14"/>`;
+ g+=`<path d="${pth(fut,d=>M.f(d))}" fill="none" stroke="var(--mut)" stroke-dasharray="6 4" stroke-width="1.2"/>`;
+ if(a.sym==='BTC')[...HALVINGS,NEXT_HALVING,NEXT_HALVING+1461,NEXT_HALVING+2922].forEach((h,i)=>{if(h<x0||h>x1)return;g+=`<line x1="${X(h)}" x2="${X(h)}" y1="${mt}" y2="${H-mb}" stroke="#F7931A" opacity=".35" stroke-dasharray="${h>last[0]?'2 4':'none'}"/>`;if(!narrow)g+=`<text x="${X(h)+3}" y="${H-mb-6}" font-size="10" fill="#F7931A">halving${h>last[0]?' (perk.)':''}</text>`});
+ g+=`<path d="${pth(hist.map(r=>r[0]),d=>{const r=hist.find(q=>q[0]===d);return Math.log(r[4])})}" fill="none" stroke="${esc(col(a))}" stroke-width="1.8"/>`;
+ const fd=fut.filter(d=>d>=last[0]);g+=`<path d="${pth(fd,d=>L(d,'q50'))}" fill="none" stroke="var(--blue)" stroke-width="2.6"/>`;
+ [5,10].forEach(y=>{const d=last[0]+Math.round(y*365.25),v=L(d,'q50'),cx=Math.min(X(d),W-mr-2);g+=`<circle cx="${X(d)}" cy="${Y(v)}" r="4.5" fill="var(--blue)" stroke="var(--bg)" stroke-width="1.5"/><text x="${cx}" y="${Y(v)-12}" text-anchor="${y===10?'end':'middle'}" font-size="12" font-weight="600" fill="var(--ink)" stroke="var(--bg)" stroke-width="4" paint-order="stroke" font-family="JetBrains Mono">${px(Math.exp(v))}</text><text x="${cx}" y="${Y(v)-26}" text-anchor="${y===10?'end':'middle'}" font-size="11" fill="var(--mut)" stroke="var(--bg)" stroke-width="4" paint-order="stroke">${y} th · ${dStr(d,true)}</text>`});
+ g+=`<line id="tenhv" y1="${mt}" y2="${H-mb}" stroke="var(--mut)" stroke-dasharray="2 3" visibility="hidden"/>`;
+ s.innerHTML=g;
+ $('tenLeg').innerHTML=`<span><i style="background:${esc(col(a))}"></i>Harga aktual</span><span><b><i style="background:var(--blue);height:4px"></i>Skenario base</b></span><span><i style="background:var(--blue);opacity:.4;height:10px"></i>Bear–bull (20–80%)</span><span><i style="background:var(--blue);opacity:.15;height:10px"></i>Ekstrem (5–95%)</span><span><i style="background:var(--mut)"></i>Garis tren power-law</span>`;
+ const act=new Map(rows.map(r=>[r[0],r[4]]));
+ s.onpointermove=e=>{const b=s.getBoundingClientRect(),d=Math.round(x0+(e.clientX-b.left-ml)/(W-ml-mr)*(x1-x0));if(d<x0||d>x1)return;const hv=s.querySelector('#tenhv');hv.setAttribute('x1',X(d));hv.setAttribute('x2',X(d));hv.setAttribute('visibility','visible');
+  let h=`<b>${dStr(d,true)}</b>`;if(act.has(d))h+=`<div>Aktual <span class="num" style="float:right">${px(act.get(d))}</span></div>`;h+=`<div>Tren <span class="num" style="float:right">${px(Math.exp(M.f(d)))}</span></div>`;
+  if(d>last[0])h+=`<div>Bear <span class="num" style="float:right">${px(Math.exp(L(d,'q20')))}</span></div><div><b>Base</b> <span class="num" style="float:right">${px(Math.exp(L(d,'q50')))}</span></div><div>Bull <span class="num" style="float:right">${px(Math.exp(L(d,'q80')))}</span></div>`;
+  const t=$('tentip');t.innerHTML=h;t.style.display='block';t.style.left=Math.min(Math.max(0,e.clientX-b.left+14),W-200)+'px';t.style.top='12px'};
+ s.onpointerleave=()=>{$('tentip').style.display='none';const hv=s.querySelector('#tenhv');if(hv)hv.setAttribute('visibility','hidden')};
+}
+const rot=new ResizeObserver(()=>{if(RES[state.sym])renderTen()});rot.observe($('ten'));
 
 /* ===== Siklus halving ===== */
 const CYC_COL=['#94a3b8','#a78bfa','#0ea5e9','#F7931A'];
