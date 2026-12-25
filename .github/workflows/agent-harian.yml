@@ -1,0 +1,36 @@
+name: Pendapat AI Agent harian
+# Jalan sendiri setelah "Catat prediksi harian" berhasil. Bisa juga dijalankan manual dari tab Actions.
+on:
+  workflow_run:
+    workflows: ["Catat prediksi harian"]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: agent-harian
+jobs:
+  agent:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Jalankan agent
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node otomatis/agent-harian.js .
+      - name: Simpan hasil ke repo
+        if: always()
+        run: |
+          [ -f agent.json ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add agent.json
+          [ ! -f berita.json ] || git add berita.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Catat pendapat AI agent $(date -u +%F)"
+          git pull --rebase
+          git push
