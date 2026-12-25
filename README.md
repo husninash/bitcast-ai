@@ -13,7 +13,15 @@ Website riset akademik untuk prediksi harga penutupan harian kripto (BTC, XRP, H
 - Interval prediksi 80% / 95%, kontribusi fitur, watchlist, korelasi antar aset
 
 ## Data
-Riwayat penuh sejak awal: BTC sejak Juli 2010 dan XRP sejak Agustus 2014 dari Coin Metrics Community API (`community-api.coinmetrics.io`), digabung dengan candle terbaru Binance (`data-api.binance.vision`). HYPE dari Hyperliquid (`api.hyperliquid.xyz`). Jika API tidak terjangkau, halaman memakai snapshot bawaan (6 Des 2026) yang tertanam di `index.html` (salinan juga di `snapshot.json`).
+Riwayat penuh sejak awal: BTC sejak Juli 2010 dan XRP sejak Agustus 2014 dari Coin Metrics Community API (`community-api.coinmetrics.io`), digabung dengan candle terbaru Binance (`data-api.binance.vision`). HYPE dari Hyperliquid (`api.hyperliquid.xyz`). Jika API tidak terjangkau, halaman memakai data tersimpan di `snapshot.json`. Candle yang belum tutup saat data diambil tidak pernah dipakai sebagai harga penutupan.
+
+## Prediksi vs Nyata
+`prediksi.json` menyimpan prediksi ensemble harian (1, 3, 7 hari) beserta rentang 80%/95%. Halaman mencocokkannya dengan harga penutupan. Entri `"src":"ulang"` dihitung belakangan dengan data sampai hari sebelumnya; entri `"catat"` dicatat sebelum hasilnya diketahui dan tidak diubah.
+
+Perbarui harian: `node otomatis/harian.js .` (butuh Node 18+, `curl`, `unzip`, dan Playwright/Chrome).
+
+## Rupiah
+Harga tampil dalam rupiah secara default dan bisa diganti ke dolar lewat tombol Rp / $. Model dan `prediksi.json` tetap dalam dolar. Kurs: USDT/IDR Binance (live, atau kurs tersimpan di `snapshot.json`), satu kurs yang sama untuk semua tanggal.
 
 ## Menambah aset
 Edit array `ASSETS` di bagian atas script dalam `index.html`, atau pakai form "Tambah aset" di halaman.
