@@ -199,6 +199,7 @@ footer{color:var(--mut);font-size:13px;padding-block:28px;border-top:1px solid v
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="i-ringkasan" viewBox="0 0 24 24"><path d="M3 16l3.5-6 4.5 4"/><path d="M17 5v14"/><path d="M14.5 5h5"/><path d="M14.5 19h5"/><circle cx="17" cy="12" r="2.2" class="isi"/></symbol>
 <symbol id="i-catatan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8 5.2-6"/></symbol>
+<symbol id="i-agent" viewBox="0 0 24 24"><path d="M4 5.5h11v7.5H9l-3 2.5V13H4z"/><path d="M18 9.5h2V17h-2v2.5L15 17h-4.5"/></symbol>
 <symbol id="i-tujuh-hari" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17"/><path d="M8 3v3.5"/><path d="M16 3v3.5"/><circle cx="8" cy="15" r="1.1" class="isi"/><circle cx="12" cy="15" r="1.1" class="isi"/><circle cx="16" cy="15" r="1.1" class="isi"/></symbol>
 <symbol id="i-setahun" viewBox="0 0 24 24"><path d="M4 4v13.5a2.5 2.5 0 0 0 2.5 2.5H20"/><path d="M8 15.5c4.5 0 8-3.5 11.5-9.5"/></symbol>
 <symbol id="i-skenario" viewBox="0 0 24 24"><path d="M3 12h17.5"/><path d="M7.5 12c5 0 5-7 13-7"/><path d="M7.5 12c5 0 5 7 13 7"/></symbol>
@@ -225,7 +226,7 @@ footer{color:var(--mut);font-size:13px;padding-block:28px;border-top:1px solid v
 </header>
 
 <div class="wrap tata">
-<nav class="daftar" id="daftar" aria-label="Bagian halaman"><a href="#ringkasan"><svg class="ik" aria-hidden="true"><use href="#i-ringkasan"/></svg><span>Ringkasan</span></a><a href="#prediksi-vs-nyata"><svg class="ik" aria-hidden="true"><use href="#i-catatan"/></svg><span>Prediksi vs Nyata</span></a><a href="#tujuh-hari"><svg class="ik" aria-hidden="true"><use href="#i-tujuh-hari"/></svg><span>7 hari ke depan</span></a><a href="#setahun"><svg class="ik" aria-hidden="true"><use href="#i-setahun"/></svg><span>1 tahun ke depan</span></a><a href="#sepuluh-tahun"><svg class="ik" aria-hidden="true"><use href="#i-skenario"/></svg><span>Skenario 10 tahun</span></a><a href="#siklus"><svg class="ik" aria-hidden="true"><use href="#i-siklus"/></svg><span>Siklus halving</span></a><a href="#colab"><svg class="ik" aria-hidden="true"><use href="#i-colab"/></svg><span>Model dari Colab</span></a><a href="#banding"><svg class="ik" aria-hidden="true"><use href="#i-banding"/></svg><span>Perbandingan model</span></a><a href="#pantau"><svg class="ik" aria-hidden="true"><use href="#i-pantau"/></svg><span>Watchlist</span></a><a href="#metode"><svg class="ik" aria-hidden="true"><use href="#i-metode"/></svg><span>Korelasi dan metode</span></a></nav>
+<nav class="daftar" id="daftar" aria-label="Bagian halaman"><a href="#ringkasan"><svg class="ik" aria-hidden="true"><use href="#i-ringkasan"/></svg><span>Ringkasan</span></a><a href="#prediksi-vs-nyata"><svg class="ik" aria-hidden="true"><use href="#i-catatan"/></svg><span>Prediksi vs Nyata</span></a><a href="#agent"><svg class="ik" aria-hidden="true"><use href="#i-agent"/></svg><span>Pendapat AI Agent</span></a><a href="#tujuh-hari"><svg class="ik" aria-hidden="true"><use href="#i-tujuh-hari"/></svg><span>7 hari ke depan</span></a><a href="#setahun"><svg class="ik" aria-hidden="true"><use href="#i-setahun"/></svg><span>1 tahun ke depan</span></a><a href="#sepuluh-tahun"><svg class="ik" aria-hidden="true"><use href="#i-skenario"/></svg><span>Skenario 10 tahun</span></a><a href="#siklus"><svg class="ik" aria-hidden="true"><use href="#i-siklus"/></svg><span>Siklus halving</span></a><a href="#colab"><svg class="ik" aria-hidden="true"><use href="#i-colab"/></svg><span>Model dari Colab</span></a><a href="#banding"><svg class="ik" aria-hidden="true"><use href="#i-banding"/></svg><span>Perbandingan model</span></a><a href="#pantau"><svg class="ik" aria-hidden="true"><use href="#i-pantau"/></svg><span>Watchlist</span></a><a href="#metode"><svg class="ik" aria-hidden="true"><use href="#i-metode"/></svg><span>Korelasi dan metode</span></a></nav>
 <main>
  <div id="ringkasan"></div>
  <p class="disc" id="stale" role="status" hidden></p>
@@ -260,6 +261,8 @@ footer{color:var(--mut);font-size:13px;padding-block:28px;border-top:1px solid v
   <div class="scroll tinggi" tabindex="0" role="region" aria-label="Tabel catatan prediksi"><table id="pvTable"></table></div>
   <p class="status" id="pvNote"></p>
  </section>
+
+ <section class="sec" id="agent"></section>
 
  <div class="disc penafian"><svg class="ik" aria-hidden="true"><use href="#i-peringatan"/></svg><p><b>Penafian:</b> seluruh prediksi di BITCAST AI adalah eksperimen akademik dan edukasi, bukan saran investasi atau sinyal jual-beli. Harga kripto sangat volatil dan model bisa salah besar.</p></div>
 
@@ -613,7 +616,7 @@ function renderHarga(){
  document.querySelectorAll('[data-wc]').forEach(e=>{e.innerHTML=chHari(e.dataset.wc)});
 }
 function render(){
- renderSegs();save();renderPv();renderColab();
+ renderSegs();save();renderPv();renderColab();window.renderAgent?.();
  const a=ASSETS.find(x=>x.sym===state.sym),R=RES[state.sym];
  document.body.classList.toggle('latih',!R);
  if(!R){$('title').textContent=DATA[state.sym]?`Melatih model untuk ${state.sym}…`:`Data ${state.sym} belum tersedia`;return}
@@ -1049,6 +1052,7 @@ async function init(){
  status();await trainAll();
 }
 /* Dipakai skrip pencatat harian: prediksi ensemble untuk tiap aset dan horizon */
+window.BITCAST_DATA=()=>({state,closedRows,EXT,LOG,assets:ASSETS,pct,dStr}); // dipakai agent-panel.js
 window.bitcastForecasts=()=>Object.entries(RES).flatMap(([sym,R])=>HZ.map(h=>{const l=R.rows[R.rows.length-1],H=R.hz[h],p=l[4]*Math.exp(H.fc.ens),f=x=>+x.toPrecision(7);return {sym,h,base_day:l[0],target:l[0]+h,base:l[4],pred:f(p),lo80:f(p*Math.exp(-H.q80)),hi80:f(p*Math.exp(H.q80)),lo95:f(p*Math.exp(-H.q95)),hi95:f(p*Math.exp(H.q95))}}));
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-s]');if(b){state.sym=b.dataset.s;render();if(b.closest('#wl'))scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return}
@@ -1075,5 +1079,8 @@ $('addForm').onsubmit=async e=>{
 init().then(()=>{window.bitcastReady=true});
 }
 </script>
+<script src="agent-prompt.js"></script>
+<script src="agent.js"></script>
+<script src="agent-panel.js"></script>
 </body>
 </html>

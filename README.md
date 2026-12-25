@@ -23,6 +23,12 @@ Selama halaman terbuka, harga terkini diambil ulang tiap 5 detik (Binance untuk 
 
 Perbarui harian: `node otomatis/harian.js .` (butuh Node 18+, `curl`, `unzip`, dan Playwright/Chrome).
 
+## Pendapat AI Agent
+Tim agent dari [TradingAgents-crypto](https://github.com/0x0funky/tradingagents-crypto) (Apache 2.0, lihat `agent-LICENSE.txt`), ditulis ulang ke JavaScript di `agent.js` dan memakai Gemini. Empat analis, debat bull vs bear, manajer riset, trader, debat risiko, lalu hakim risiko. Perbedaan dari repo asli: datanya dari BITCAST, tidak ada data Reddit/Twitter, dan ingatannya berupa hasil nyata tebakan sebelumnya. Satu koin butuh 13 panggilan Gemini.
+
+- **Otomatis:** `.github/workflows/agent-harian.yml` menjalankan `otomatis/agent-harian.js` setelah pencatatan harian dan menyimpan hasilnya ke `agent.json`. API key dibaca dari repository secret `GEMINI_API_KEY`. Jangan menulis API key di file mana pun.
+- **Manual:** pengunjung bisa memakai API key sendiri di halaman. Kunci dan hasilnya hanya tersimpan di browser itu.
+
 ## Rupiah
 Harga tampil dalam rupiah secara default dan bisa diganti ke dolar lewat tombol Rp / $. Model dan `prediksi.json` tetap dalam dolar. Kurs: USDT/IDR Binance (live, atau kurs tersimpan di `snapshot.json`), satu kurs yang sama untuk semua tanggal.
 
