@@ -1,0 +1,27 @@
+name: Catat prediksi harian
+# Tiap hari pukul 07.20 WIB (00.20 UTC), sesudah candle harian tutup. Bisa juga dijalankan manual dari tab Actions.
+on:
+  schedule:
+    - cron: '20 0 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: catat-harian
+jobs:
+  catat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g playwright
+      - run: node otomatis/harian.js .
+      - name: Simpan hasil ke repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add snapshot.json prediksi.json
+          git diff --cached --quiet || git commit -m "Catat prediksi $(date -u +%F)"
+          git push
