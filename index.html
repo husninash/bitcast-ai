@@ -60,11 +60,13 @@ tr.best td{background:light-dark(#eff6ff,#13233f)}
 .bars .trk::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--mut)}
 .disc{background:var(--warn);color:var(--warnink);border-radius:12px;padding:12px 16px;font-size:14px;margin-top:20px}
 .status{font-size:13px;color:var(--mut)}
+.hidup{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--up);margin-right:6px}
 .pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--line)}
 footer{color:var(--mut);font-size:13px;padding-block:28px;border-top:1px solid var(--line)}
 .add{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
 .prog{height:3px;background:var(--blue);width:0;transition:width .2s}
 .two.lebar{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}#fcTable{font-size:13px}#fcTable th,#fcTable td{padding-inline:6px}.two.lebar .bars .row{grid-template-columns:8.5em minmax(0,1fr) 5em}
+@media(max-width:480px){.kpis{gap:10px}.kpi{padding:12px}.kpi .v{font-size:17px;letter-spacing:-.02em}}
 @media(max-width:860px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two,.two.lebar{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){table{font-size:13px}.fig{min-height:300px}.bars .row{grid-template-columns:7.5em minmax(0,1fr) 4.5em}}
 @media(prefers-reduced-motion:reduce){.prog{transition:none}}
@@ -237,7 +239,7 @@ const mean=a=>a.reduce((s,x)=>s+x,0)/(a.length||1);
 const corr=(x,y)=>{const mx=mean(x),my=mean(y);let a=0,b=0,c=0;x.forEach((v,i)=>{a+=(v-mx)*(y[i]-my);b+=(v-mx)**2;c+=(y[i]-my)**2});return b&&c?a/Math.sqrt(b*c):0};
 const sdv=a=>{const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))};
 const quant=(a,q)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(q*s.length))]};
-const DAY=864e5,todayIdx=Math.floor(Date.now()/DAY);
+const DAY=864e5;let todayIdx=Math.floor(Date.now()/DAY);
 const dFmt=new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',timeZone:'UTC'});
 const dFmtY=new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const dStr=(d,y)=>(y?dFmtY:dFmt).format(new Date(d*DAY));
@@ -258,7 +260,7 @@ const isDark=()=>matchMedia('(prefers-color-scheme: dark)').matches&&document.do
 const col=a=>isDark()&&a.dark?a.dark:a.color;
 
 /* OPEN: hari di snapshot yang candle-nya belum tutup saat snapshot diambil. Tidak boleh dianggap harga penutupan. */
-let DATA={},LIVE={},RES={},OPEN={},META={},LOG=[],COLAB=null,state={sym:'BTC',h:1,model:'ens',cur:'IDR'};
+let DATA={},LIVE={},RES={},OPEN={},META={},LOG=[],COLAB=null,JAM={},state={sym:'BTC',h:1,model:'ens',cur:'IDR'};
 try{const s=JSON.parse(localStorage.getItem('bitcast')||'{}');Object.assign(state,s.state||{});(s.extra||[]).forEach(a=>{if(!ASSETS.find(x=>x.sym===a.sym))ASSETS.push(a)})}catch(e){}
 const save=()=>{try{localStorage.setItem('bitcast',JSON.stringify({state,extra:ASSETS.filter(a=>a.extra)}))}catch(e){}};
 
@@ -279,8 +281,8 @@ async function fetchBinance(pair,limit=1000){
  if(!r.ok)throw new Error('HTTP '+r.status);
  return (await r.json()).map(c=>[Math.round(c[0]/DAY),+c[1],+c[2],+c[3],+c[4],Math.round(+c[7])]);
 }
-async function fetchHL(coin){
- const r=await withTimeout(fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'candleSnapshot',req:{coin,interval:'1d',startTime:Date.now()-1100*DAY,endTime:Date.now()}})}),8000);
+async function fetchHL(coin,start=Date.now()-1100*DAY){
+ const r=await withTimeout(fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'candleSnapshot',req:{coin,interval:'1d',startTime:start,endTime:Date.now()}})}),8000);
  if(!r.ok)throw new Error('HTTP '+r.status);
  return (await r.json()).map(c=>[Math.round(c.t/DAY),+c.o,+c.h,+c.l,+c.c,Math.round(+c.v*+c.c)]);
 }
@@ -290,6 +292,12 @@ async function fetchKurs(){
 async function fetchLive(a){
  const tries=a.src==='hyperliquid'?[()=>fetchHL(a.coin),()=>fetchBinance(a.pair)]:[()=>fetchBinance(a.pair)];
  for(const t of tries){try{const rows=await t();if(rows.length)return rows}catch(e){}}
+ return null;
+}
+/* Candle hari ini saja (belum tutup): hanya untuk tampilan harga terkini */
+async function fetchNow(a){
+ const bn=()=>fetchBinance(a.pair,1),hl=()=>fetchHL(a.coin,Math.floor(Date.now()/DAY)*DAY);
+ for(const t of a.src==='hyperliquid'?[hl,bn]:[bn]){try{const r=(await t()).pop();if(r?.[4]>0)return r}catch(e){}}
  return null;
 }
 async function fetchCM(id){
@@ -421,6 +429,20 @@ function renderSegs(){
  $('kurs').textContent=inIdr()?`Rupiah memakai kurs USDT/IDR Binance ${dStr(IDR.day,true)}: Rp${num(IDR.rate,0)} per dolar. Kurs yang sama dipakai untuk semua tanggal, jadi harga lampau dan proyeksi dalam rupiah adalah perkiraan. Model menghitung dalam dolar.`:'';
  $('modelSel').innerHTML=MODELS.map(([k,n])=>`<option value="${k}" ${k===state.model?'selected':''}>${n}</option>`).join('');
 }
+const jamFmt=new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'});
+/* Kartu harga terkini: [label, harga, perubahan]. Titik hijau hanya tampil kalau harga baru saja diterima. */
+function kpiNow(){
+ const rows=RES[state.sym].rows,last=rows[rows.length-1],lp=lastPrice(state.sym),ref=lp[0]>last[0]?last:rows[rows.length-2],ch=(lp[4]-ref[4])/ref[4],t=JAM[state.sym];
+ const l=lp[0]<todayIdx?`Harga ${lp[0]>last[0]?'terakhir tersimpan':'penutupan'} ${dStr(lp[0])}`:!t?`Harga terkini (${dStr(lp[0])})`:Date.now()-t<6e4?`<span class="hidup"></span>Harga terkini ${jamFmt.format(t)}`:`Harga terakhir diterima ${jamFmt.format(t)}`;
+ return [l,px(lp[4]),`<span class="${ch>=0?'up':'dn'}">${arrow(ch)} ${pct(ch)}</span> vs close ${dStr(ref[0])}`];
+}
+const chHari=sym=>{const c=closedRows(sym).slice(-1)[0][4],ch=(lastPrice(sym)[4]-c)/c;return `<span class="${ch>=0?'up':'dn'}">${arrow(ch)} ${pct(ch)}</span>`};
+/* Hanya angka harga yang diganti, supaya grafik, tooltip, dan tombol tidak terganggu */
+function renderHarga(){
+ const k=$('kpiNow');if(k&&RES[state.sym])kpiNow().forEach((h,i)=>{k.children[i].innerHTML=h});
+ document.querySelectorAll('[data-wp]').forEach(e=>{e.textContent=px(lastPrice(e.dataset.wp)[4])});
+ document.querySelectorAll('[data-wc]').forEach(e=>{e.innerHTML=chHari(e.dataset.wc)});
+}
 function render(){
  renderSegs();save();renderPv();renderColab();
  const a=ASSETS.find(x=>x.sym===state.sym),R=RES[state.sym];
@@ -431,13 +453,13 @@ function render(){
  const tday=last[0]+state.h;
  $('title').textContent=`${a.name}: model ${mname.replace(/ \(.*\)/,'')} memperkirakan ${fret>=0?'naik':'turun'} ${pct(Math.abs(fret),false)} sampai ${dStr(tday)}`;
  $('lede').textContent=`Prediksi harga penutupan ${state.h} hari ke depan dari close ${dStr(last[0],true)} (${px(last[4])}). Pada ${R.test} hari uji walk-forward, model ini benar menebak arah ${pct(M.acc,false)} dari waktu dengan Theil's U ${M.u.toFixed(3).replace('.',',')} (${M.u<1?'lebih baik':'tidak lebih baik'} dari baseline naif).`;
- const live=lp[0]>=todayIdx,ref=lp[0]>last[0]?last:R.rows[N-2],ch=(lp[4]-ref[4])/ref[4],lo80=fprice*Math.exp(-H.q80),hi80=fprice*Math.exp(H.q80);
+ const lo80=fprice*Math.exp(-H.q80),hi80=fprice*Math.exp(H.q80);
  $('kpis').innerHTML=[
-  [live?`Harga terkini (${dStr(lp[0])})`:`Harga ${lp[0]>last[0]?'terakhir tersimpan':'penutupan'} ${dStr(lp[0])}`,px(lp[4]),`<span class="${ch>=0?'up':'dn'}">${arrow(ch)} ${pct(ch)}</span> vs close ${dStr(ref[0])}`],
+  kpiNow(),
   [`Prediksi close ${dStr(tday)}`,px(fprice),`80%: ${pxr(lo80,hi80)}`],
   ['Perubahan prediksi',`<span class="${fret>=0?'up':'dn'}">${arrow(fret)} ${pct(Math.exp(fret)-1)}</span>`,`horizon ${state.h} hari`],
   ['Akurasi arah 30 hari',pct(M.acc30,false),`naive tebak naik: ${pct(H.met.naive.acc30,false)}`]
- ].map(k=>`<div class="card kpi"><div class="l">${k[0]}</div><div class="v num">${k[1]}</div><div class="d">${k[2]}</div></div>`).join('');
+ ].map((k,i)=>`<div class="card kpi"${i?'':' id="kpiNow"'}><div class="l">${k[0]}</div><div class="v num">${k[1]}</div><div class="d">${k[2]}</div></div>`).join('');
  $('chartTitle').textContent=`${a.sym}: harga aktual 90 hari dan prediksi ke depan`;
  $('legend').innerHTML=`<span><i style="background:${esc(col(a))}"></i>Aktual (${esc(a.sym)})</span><span><i style="background:var(--blue)"></i>Prediksi ke depan: ${mname}</span><span><i style="background:var(--blue);opacity:.35;height:10px"></i>Interval 80% / 95%</span>`;
  drawChart();drawChg();
@@ -466,10 +488,10 @@ function renderWatch(){
  $('wl').innerHTML=ASSETS.map(a=>{
   const R=RES[a.sym],rows=DATA[a.sym];
   if(!rows)return `<div class="card"><b>${esc(a.sym)}</b><p class="status">Data tidak tersedia${LIVE[a.sym]===false?' (API tidak terjangkau)':''}.</p></div>`;
-  const lp=rows[rows.length-1],pv=closedRows(a.sym).slice(-1)[0],ch=(lp[4]-pv[4])/pv[4];
+  const lp=rows[rows.length-1],pv=closedRows(a.sym).slice(-1)[0];
   const f=R?R.hz[1].fc.ens:null;
-  return `<button class="card" data-s="${esc(a.sym)}" aria-current="${a.sym===state.sym}"><div class="top"><b><span class="dot" style="background:${esc(col(a))}"></span>${esc(a.sym)}</b><span class="num">${px(lp[4])}</span></div>
-  <div class="status">${esc(a.name)} · <span class="${ch>=0?'up':'dn'}">${arrow(ch)} ${pct(ch)}</span> hari ini</div>${spark(rows,col(a))}
+  return `<button class="card" data-s="${esc(a.sym)}" aria-current="${a.sym===state.sym}"><div class="top"><b><span class="dot" style="background:${esc(col(a))}"></span>${esc(a.sym)}</b><span class="num" data-wp="${esc(a.sym)}">${px(lp[4])}</span></div>
+  <div class="status">${esc(a.name)} · <span data-wc="${esc(a.sym)}">${chHari(a.sym)}</span> hari ini</div>${spark(rows,col(a))}
   <div style="display:flex;justify-content:space-between;font-size:14px"><span>Prediksi besok</span>${f===null?'<span class="status">melatih…</span>':`<span class="num ${f>=0?'up':'dn'}">${arrow(f)} ${px(pv[4]*Math.exp(f))}</span>`}</div>
   <div style="display:flex;justify-content:space-between;font-size:14px"><span>Akurasi arah 30h</span><span class="num">${R?pct(R.hz[1].met.ens.acc30,false):'–'}</span></div></button>`}).join('');
 }
@@ -798,7 +820,7 @@ async function trainAll(){
 function status(){
  const ls=ASSETS.map(a=>`${a.sym}: ${LIVE[a.sym]?'live':'snapshot'}`).join(', ');
  const lastDay=Math.max(...Object.values(DATA).map(r=>r[r.length-1][0]));
- $('dataStatus').textContent=`Sumber data (${ls}). Candle terakhir ${dStr(lastDay,true)} UTC.${Object.values(LIVE).some(v=>v)?'':' Koneksi langsung ke API tidak tersedia di tampilan ini, jadi dipakai data tersimpan.'}`;
+ $('dataStatus').textContent=`Sumber data (${ls}). Candle terakhir ${dStr(lastDay,true)} UTC.${Object.values(LIVE).some(v=>v)?' Harga terkini diperbarui otomatis tiap 5 detik selama halaman terbuka. Model tetap memakai harga penutupan saja.':' Koneksi langsung ke API tidak tersedia di tampilan ini, jadi dipakai data tersimpan.'}`;
  const lastClosed=Math.min(...ASSETS.filter(a=>DATA[a.sym]).map(a=>closedRows(a.sym).slice(-1)[0]?.[0]??0)),old=lastClosed+1<todayIdx;
  $('stale').hidden=!old;
  if(old)$('stale').textContent=`Data belum terbaru: penutupan terakhir yang dipakai adalah ${dStr(lastClosed,true)}. Prediksi 1 hari di bawah ini untuk ${dStr(lastClosed+1,true)}, yang sudah lewat. Jangan dibaca sebagai prediksi hari ini.`;
@@ -819,13 +841,43 @@ async function fetchExt(){
  ]);
  loadExt(x);
 }
+async function ambil(){
+ await Promise.all(ASSETS.map(async a=>{const [lg,rows]=await Promise.all([a.cm?fetchCM(a.cm).catch(()=>null):null,fetchLive(a)]);LIVE[a.sym]=!!rows;if(rows)JAM[a.sym]=Date.now();if(lg)DATA[a.sym]=merge(DATA[a.sym],lg);if(rows){DATA[a.sym]=merge(DATA[a.sym],rows);rows.forEach(r=>OPEN[a.sym]?.delete(r[0]))}}));
+ await Promise.all([fetchExt().catch(()=>{}),fetchKurs()]);
+}
+/* ===== Harga hidup =====
+   Tiap 5 detik ambil candle hari ini. Candle ini belum tutup, jadi tidak pernah masuk ke model (lihat closedRows).
+   Saat hari UTC berganti (07.00 WIB), penutupan baru diambil dan model dilatih ulang tanpa memuat ulang halaman. */
+let sibuk=false,gagal=0,tKurs=Date.now(),tAmbil=Date.now(),timer;
+async function gantiHari(d){
+ ASSETS.forEach(a=>{const o=OPEN[a.sym]??=new Set();(DATA[a.sym]||[]).forEach(r=>r[0]>=todayIdx&&o.add(r[0]))});
+ todayIdx=d;tAmbil=Date.now();await ambil();const lg=await loadLog();if(lg.length)LOG=lg;
+ for(const s in RES)if(RES[s].rows.at(-1)[0]!==closedRows(s).at(-1)[0])delete RES[s];
+ status();await trainAll();
+}
+async function cekHarga(){
+ if(sibuk)return;sibuk=true;clearTimeout(timer);
+ try{
+  if(!document.hidden){
+   const got=(await Promise.all(ASSETS.filter(a=>DATA[a.sym]).map(async a=>[a.sym,await fetchNow(a)]))).filter(x=>x[1]&&x[1][0]>=todayIdx),baru=got.some(([s])=>!LIVE[s]);
+   gagal=got.length?0:gagal+1;const hari=Math.max(todayIdx,...got.map(x=>x[1][0]));
+   if(hari===todayIdx)got.forEach(([s,r])=>{const D=DATA[s];if(D.at(-1)[0]===r[0])D[D.length-1]=r;else D.push(r);JAM[s]=Date.now();LIVE[s]=true});
+   const kurang=got.some(([s])=>closedRows(s).at(-1)[0]<todayIdx-1)&&Date.now()-tAmbil>3e5;
+   if(window.bitcastReady&&(hari>todayIdx||kurang))await gantiHari(hari);
+   else if(got.length&&Date.now()-tKurs>6e5){tKurs=Date.now();const k=IDR?.rate;await fetchKurs();if(IDR?.rate!==k&&!document.activeElement?.closest('button,select,input'))render()}
+   if(baru)status();
+   renderHarga();
+  }
+ }catch(e){console.error(e)}
+ sibuk=false;timer=setTimeout(cekHarga,Math.min(6e4,5e3*2**gagal));
+}
+function mulaiHidup(){timer=setTimeout(cekHarga,5e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)cekHarga()})}
 async function init(){
  const [snap,log,co]=await Promise.all([loadSnapshot(),loadLog(),loadColab()]);COLAB=co;loadExt(snap._ext);META=snap._meta||{};LOG=log;if(META.idr?.rate>0)IDR=META.idr;
  const cut=META.fetched?Math.floor(Date.parse(META.fetched)/DAY):Infinity;
  ASSETS.forEach(a=>{if(snap[a.sym]){DATA[a.sym]=merge(longRows(snap[a.sym+'_long']),snap[a.sym]);OPEN[a.sym]=new Set(snap[a.sym].map(r=>r[0]).filter(d=>d>=cut))}});
  status();render();
- await Promise.all(ASSETS.map(async a=>{const [lg,rows]=await Promise.all([a.cm?fetchCM(a.cm).catch(()=>null):null,fetchLive(a)]);LIVE[a.sym]=!!rows;if(lg)DATA[a.sym]=merge(DATA[a.sym],lg);if(rows){DATA[a.sym]=merge(DATA[a.sym],rows);rows.forEach(r=>OPEN[a.sym]?.delete(r[0]))}}));
- await Promise.all([fetchExt().catch(()=>{}),fetchKurs()]);
+ await ambil();mulaiHidup();
  status();await trainAll();
 }
 /* Dipakai skrip pencatat harian: prediksi ensemble untuk tiap aset dan horizon */

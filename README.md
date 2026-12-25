@@ -15,6 +15,9 @@ Website riset akademik untuk prediksi harga penutupan harian kripto (BTC, XRP, H
 ## Data
 Riwayat penuh sejak awal: BTC sejak Juli 2010 dan XRP sejak Agustus 2014 dari Coin Metrics Community API (`community-api.coinmetrics.io`), digabung dengan candle terbaru Binance (`data-api.binance.vision`). HYPE dari Hyperliquid (`api.hyperliquid.xyz`). Jika API tidak terjangkau, halaman memakai data tersimpan di `snapshot.json`. Candle yang belum tutup saat data diambil tidak pernah dipakai sebagai harga penutupan.
 
+## Harga terkini
+Selama halaman terbuka, harga terkini diambil ulang tiap 5 detik (Binance untuk BTC/XRP, Hyperliquid untuk HYPE). Harga ini hanya untuk tampilan. Model tetap memakai harga penutupan, dan dilatih ulang sendiri saat hari UTC berganti (07.00 WIB).
+
 ## Prediksi vs Nyata
 `prediksi.json` menyimpan prediksi ensemble harian (1, 3, 7 hari) beserta rentang 80%/95%. Halaman mencocokkannya dengan harga penutupan. Entri `"src":"ulang"` dihitung belakangan dengan data sampai hari sebelumnya; entri `"catat"` dicatat sebelum hasilnya diketahui dan tidak diubah.
 
